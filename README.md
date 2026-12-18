@@ -101,7 +101,7 @@ Click your avatar at the bottom-left of the Windows Store Codex app. Under your 
 | Pencil / trash (hover a row) | Rename / remove a saved workspace profile (the active profile cannot be removed) |
 | `1`-`9` while the menu is open | Activate the workspace profile with that number |
 | `Ctrl+Alt+A` | Open the workspace switcher from anywhere in Codex |
-| Telemetry bars | Displays remaining session quota windows (5h and weekly windows) per workspace; out-of-quota workspaces show when their quota resets right in the menu; hover for reset timestamp |
+| Telemetry bars | Displays remaining session quota windows (5h and weekly windows) per workspace; each bar shows when its window resets (in warning colour once that window is used up); hover for the same in a tooltip |
 
 The menu follows the application's language (Vietnamese or English) and its light / dark theme.
 

@@ -331,7 +331,7 @@
     '.head .k{font-size:12px;color:var(--fg3)}',
     '.list{display:flex;flex-direction:column;max-height:260px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}',
     '.list::-webkit-scrollbar{width:6px}.list::-webkit-scrollbar-thumb{background:var(--border-heavy);border-radius:6px}',
-    '.row{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:42.5625px;padding:5px 8px;',
+    '.row{position:relative;flex:none;display:flex;align-items:center;gap:8px;width:100%;min-height:42.5625px;padding:5px 8px;',
     'border:0;border-radius:15px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;outline:none;',
     'transition:background-color .12s}',
     '.row.one{min-height:28.5625px}',
@@ -358,8 +358,9 @@
     '.ub .bar{height:3px;border-radius:3px;background:var(--track);overflow:hidden}',
     '.ub .bar i{display:block;height:100%;border-radius:3px;background:var(--ok);transition:width .3s ease}',
     '.ub.mid .bar i{background:var(--mid)}.ub.low .bar i{background:var(--danger)}.ub.low .top b{color:var(--danger)}',
-    /* reset time of an out-of-quota account, shown as plain text under its usage bars */
-    '.rst{display:block;margin-top:3px;font-size:11px;line-height:14px;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    /* reset time under a usage bar: quiet grey normally, warning colour when that window is used up */
+    '.ub .rs{display:block;margin-top:2px;font-size:10px;line-height:12px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ub .rs.out{color:var(--warn)}',
     '.end{flex:none;display:flex;align-items:center;gap:2px;margin-left:4px;color:var(--fg2)}',
     '.kbd{min-width:16px;text-align:right;font-size:13px;color:var(--fg3)}',
     '.chk{display:inline-flex;color:var(--fg)}',
@@ -495,10 +496,14 @@
       var fill = h('i');
       fill.style.width = left + '%';
       var name = usageLabel(w.label);
+      var out = (w.used || 0) >= 100;
+      var tip = t('usageTip', { label: name, left: left });
       line.appendChild(h('span', {
         class: 'ub' + (left < 10 ? ' low' : (left < 30 ? ' mid' : '')),
-        title: t('usageTip', { label: name, left: left }) + (w.resetAt ? ' · ' + resetText(w.resetAt) : '')
-      }, [h('span', { class: 'top' }, [h('span', { text: name }), h('b', { text: left + '%' })]), h('span', { class: 'bar' }, [fill])]));
+        title: tip + (w.resetAt ? ' · ' + resetText(w.resetAt) : ''),
+        'data-tip': w.resetAt ? tip : null
+      }, [h('span', { class: 'top' }, [h('span', { text: name }), h('b', { text: left + '%' })]), h('span', { class: 'bar' }, [fill]),
+        w.resetAt ? h('span', { class: 'rs' + (out ? ' out' : ''), 'data-reset-at': w.resetAt, text: resetText(w.resetAt) }) : null]));
     });
     return line;
   }
@@ -518,7 +523,6 @@
       var hint = null;
       if (!cur) { n += 1; if (n <= 9) { hint = String(n); } }
       var sub = p.needsLogin ? t('needsLogin') : p.account;
-      var resetsAt = p.depleted ? resetAtOf(p) : 0;
       var nameLine = h('span', { class: 'nm' }, [h('b', { text: p.name }), p.depleted ? h('span', { class: 'tag', text: t('depleted') }) : null]);
       var end = h('span', { class: 'end' });
       var ren = h('button', { class: 'del ren', type: 'button', title: t('renameTip'), 'aria-label': t('renameTip') + ' ' + p.name }, [icon('pencil', 16)]);
@@ -538,8 +542,7 @@
         class: 'row' + (cur ? ' cur' : '') + (S.flash === p.name && Date.now() < S.flashUntil ? ' flash' : ''),
         role: 'menuitemradio', 'aria-checked': cur ? 'true' : 'false', tabindex: cur ? '-1' : '0',
         title: cur ? t('current') : null, 'data-profile': p.name
-      }, [avatar(p.name), h('span', { class: 'txt' }, [nameLine, h('span', { class: 'em', text: sub }), usageLine(p),
-        resetsAt ? h('span', { class: 'rst', 'data-reset-at': resetsAt, text: resetText(resetsAt) }) : null]), end]);
+      }, [avatar(p.name), h('span', { class: 'txt' }, [nameLine, h('span', { class: 'em', text: sub }), usageLine(p)]), end]);
       if (!cur) {
         row.addEventListener('click', function () { opts.onPick(p.name); });
         row.addEventListener('keydown', function (e) {
@@ -1190,6 +1193,8 @@
         if (!at) { continue; }
         var txt = resetText(at);
         if (nodes[i].textContent !== txt) { nodes[i].textContent = txt; }
+        var tip = nodes[i].parentNode;
+        if (tip && tip.getAttribute && tip.getAttribute('data-tip')) { tip.title = tip.getAttribute('data-tip') + ' · ' + txt; }
       }
     });
   }
