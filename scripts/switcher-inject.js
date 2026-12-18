@@ -68,6 +68,7 @@
       usage_month: 'Month',
       usageTip: '{label}: {left}% left',
       usageReset: 'resets in {span}',
+      usageResetNow: 'resets any moment',
       unit_d: 'd', unit_h: 'h', unit_m: 'm',
       toast_renamed: 'Renamed to {detail}.',
       toast_exists: 'An account named {detail} already exists.',
@@ -127,6 +128,7 @@
       usage_month: 'Tháng',
       usageTip: '{label}: còn {left}%',
       usageReset: 'đặt lại sau {span}',
+      usageResetNow: 'sắp đặt lại',
       unit_d: ' ngày', unit_h: ' giờ', unit_m: ' phút',
       toast_renamed: 'Đã đổi tên thành {detail}.',
       toast_exists: 'Đã có tài khoản tên {detail}.',
@@ -356,6 +358,8 @@
     '.ub .bar{height:3px;border-radius:3px;background:var(--track);overflow:hidden}',
     '.ub .bar i{display:block;height:100%;border-radius:3px;background:var(--ok);transition:width .3s ease}',
     '.ub.mid .bar i{background:var(--mid)}.ub.low .bar i{background:var(--danger)}.ub.low .top b{color:var(--danger)}',
+    /* reset time of an out-of-quota account, shown as plain text under its usage bars */
+    '.rst{display:block;margin-top:3px;font-size:11px;line-height:14px;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.end{flex:none;display:flex;align-items:center;gap:2px;margin-left:4px;color:var(--fg2)}',
     '.kbd{min-width:16px;text-align:right;font-size:13px;color:var(--fg3)}',
     '.chk{display:inline-flex;color:var(--fg)}',
@@ -461,10 +465,25 @@
   }
   function resetText(resetAt) {
     if (!resetAt) { return ''; }
+    if (resetAt * 1000 <= Date.now()) { return t('usageResetNow'); }
     var mins = Math.max(0, Math.round((resetAt * 1000 - Date.now()) / 60000));
     var d = Math.floor(mins / 1440), hh = Math.floor((mins % 1440) / 60), mm = mins % 60;
     var span = d ? d + t('unit_d') + (hh ? ' ' + hh + t('unit_h') : '') : (hh ? hh + t('unit_h') + ' ' : '') + mm + t('unit_m');
     return t('usageReset', { span: span });
+  }
+  /* When an out-of-quota account gets its quota back. An exhausted window frees when it resets; when
+     5h and week are both used up, the later of the two has to reset first. If the server said "limit
+     reached" without a round 100%, the most used window is the one holding the account. */
+  function resetAtOf(p) {
+    var list = p && p.usage ? [].concat(p.usage) : [];
+    var lastExhausted = 0, topUsed = -1, topAt = 0;
+    list.forEach(function (w) {
+      if (!w || !w.resetAt) { return; }
+      var used = w.used || 0;
+      if (used >= 100) { lastExhausted = Math.max(lastExhausted, w.resetAt); }
+      if (used > topUsed) { topUsed = used; topAt = w.resetAt; }
+    });
+    return lastExhausted || topAt;
   }
   function usageLine(p) {
     var list = p.usage ? [].concat(p.usage) : [];
@@ -499,6 +518,7 @@
       var hint = null;
       if (!cur) { n += 1; if (n <= 9) { hint = String(n); } }
       var sub = p.needsLogin ? t('needsLogin') : p.account;
+      var resetsAt = p.depleted ? resetAtOf(p) : 0;
       var nameLine = h('span', { class: 'nm' }, [h('b', { text: p.name }), p.depleted ? h('span', { class: 'tag', text: t('depleted') }) : null]);
       var end = h('span', { class: 'end' });
       var ren = h('button', { class: 'del ren', type: 'button', title: t('renameTip'), 'aria-label': t('renameTip') + ' ' + p.name }, [icon('pencil', 16)]);
@@ -518,7 +538,8 @@
         class: 'row' + (cur ? ' cur' : '') + (S.flash === p.name && Date.now() < S.flashUntil ? ' flash' : ''),
         role: 'menuitemradio', 'aria-checked': cur ? 'true' : 'false', tabindex: cur ? '-1' : '0',
         title: cur ? t('current') : null, 'data-profile': p.name
-      }, [avatar(p.name), h('span', { class: 'txt' }, [nameLine, h('span', { class: 'em', text: sub }), usageLine(p)]), end]);
+      }, [avatar(p.name), h('span', { class: 'txt' }, [nameLine, h('span', { class: 'em', text: sub }), usageLine(p),
+        resetsAt ? h('span', { class: 'rst', 'data-reset-at': resetsAt, text: resetText(resetsAt) }) : null]), end]);
       if (!cur) {
         row.addEventListener('click', function () { opts.onPick(p.name); });
         row.addEventListener('keydown', function (e) {
@@ -932,17 +953,19 @@
   function renderLimit() {
     var act = activeProfile();
     var next = S.state && S.state.suggestion;
-    if (!act || !next) { return null; }
+    if (!act) { return null; }
+    var resetsAt = resetAtOf(act);
     var el = h('div', { class: 'limit', role: 'status' }, [
       h('div', { class: 't1' }, [h('span', {}, [icon('alert', 16)]), t('limitTitle', { name: act.name })]),
-      h('div', { class: 't2', text: t('limitBody', { next: next }) }),
+      resetsAt ? h('div', { class: 't2', 'data-reset-at': resetsAt, text: resetText(resetsAt) }) : null,
+      next ? h('div', { class: 't2', text: t('limitBody', { next: next }) }) : null,
       h('div', { class: 'foot' }, [
         h('button', { class: 'btn sm', type: 'button', text: t('dismiss'), onclick: function () { S.limitHit = false; S.limitDismissedUntil = Date.now() + 30 * 60000; render(); } }),
-        h('button', { class: 'btn sm pri', type: 'button', text: t('limitSwitch', { next: next }), onclick: function () {
+        next ? h('button', { class: 'btn sm pri', type: 'button', text: t('limitSwitch', { next: next }), onclick: function () {
           S.limitHit = false;
           send({ type: 'depleted', profile: act.name, value: true });
           setTimeout(function () { pickProfile(next); }, 150);
-        } })
+        } }) : null
       ])
     ]);
     if (ctlEl) { el.style.bottom = (window.innerHeight - ctlEl.offsetTop + 8) + 'px'; }
@@ -1110,7 +1133,7 @@
   var limitCandidates = [];
   var limitTimer = 0;
   function limitWatching() {
-    return !S.limitHit && !S.switching && !!S.state && !!S.state.suggestion && Date.now() > S.limitDismissedUntil;
+    return !S.limitHit && !S.switching && !!S.state && Date.now() > S.limitDismissedUntil;
   }
   function checkLimitCandidates() {
     limitTimer = 0;
@@ -1154,6 +1177,23 @@
     send({ type: 'hello' });
   }
 
+  /* Keep "resets in ..." countdowns honest while a menu or the limit card stays open (no DOM rebuild,
+     only the text of the affected labels changes). */
+  function refreshResetLabels() {
+    var roots = [layerShadow];
+    S.sections.forEach(function (s) { if (s.host && s.host.isConnected) { roots.push(s.shadow); } });
+    roots.forEach(function (root) {
+      if (!root || !root.querySelectorAll) { return; }
+      var nodes = root.querySelectorAll('[data-reset-at]');
+      for (var i = 0; i < nodes.length; i++) {
+        var at = parseInt(nodes[i].getAttribute('data-reset-at'), 10);
+        if (!at) { continue; }
+        var txt = resetText(at);
+        if (nodes[i].textContent !== txt) { nodes[i].textContent = txt; }
+      }
+    });
+  }
+
   function start() {
     if (!mountLayer()) { return; }
     try {
@@ -1175,6 +1215,7 @@
     // look again when the avatar button went away (sign-in screen, re-render).
     setTimeout(function () { S.trigger = null; refreshTrigger(); render(); }, 5200);
     setInterval(refreshTrigger, 10000);
+    setInterval(refreshResetLabels, 20000);
   }
 
   window.__cmpSwitcher = {
