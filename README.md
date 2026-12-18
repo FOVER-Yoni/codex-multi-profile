@@ -1,5 +1,9 @@
 # Codex Multi-Profile
 
+> **Fork of [Hung2124/codex-multi-profile](https://github.com/Hung2124/codex-multi-profile)** by Hung Nguyen (MIT, see [LICENSE](LICENSE)). All credit for the original project belongs to its author.
+>
+> **What this fork adds:** the Codex account menu shows **when the quotas reset** — every usage bar (5h and weekly) has its own `resets in 2h 0m` line under it (highlighted once that limit is used up), the usage-limit card shows when the active workspace's quota comes back, and account rows no longer squash into each other when the list scrolls. The functional change is only in `scripts/switcher-inject.js`.
+
 <p align="center">
   <a href="https://github.com/Hung2124/codex-multi-profile/actions/workflows/ci.yml"><img src="https://github.com/Hung2124/codex-multi-profile/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://www.npmjs.com/package/codex-multi-profile"><img src="https://img.shields.io/npm/v/codex-multi-profile?color=cb3837&label=npm" alt="npm version"></a>
@@ -27,8 +31,6 @@
 </p>
 
 > Built for developers, open-source maintainers, and consulting engineers who work across separate **authorized** Enterprise SSO, Client, and Personal workspaces in **Claude Code** and **OpenAI Codex**.
-
-> **Fork note.** This repository is a public fork and modification of [Hung2124/codex-multi-profile](https://github.com/Hung2124/codex-multi-profile) by Hung Nguyen (MIT, see [LICENSE](LICENSE)). All credit for the original project belongs to its author. Changes in this fork: the account menu shows the quota reset time under every usage bar (5h and weekly), the usage-limit card shows when the active workspace resets, and account rows no longer squash when the list scrolls. Only `scripts/switcher-inject.js` (plus docs) differs from upstream; pull upstream changes normally and keep these edits on top.
 
 ## Core Capabilities (v2.0)
 
