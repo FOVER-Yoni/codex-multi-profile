@@ -28,6 +28,8 @@
 
 > Built for developers, open-source maintainers, and consulting engineers who work across separate **authorized** Enterprise SSO, Client, and Personal workspaces in **Claude Code** and **OpenAI Codex**.
 
+> **Fork note.** This repository is a public fork and modification of [Hung2124/codex-multi-profile](https://github.com/Hung2124/codex-multi-profile) by Hung Nguyen (MIT, see [LICENSE](LICENSE)). All credit for the original project belongs to its author. Changes in this fork: the account menu shows the quota reset time under every usage bar (5h and weekly), the usage-limit card shows when the active workspace resets, and account rows no longer squash when the list scrolls. Only `scripts/switcher-inject.js` (plus docs) differs from upstream; pull upstream changes normally and keep these edits on top.
+
 ## Core Capabilities (v2.0)
 
 | Module | What it solves |

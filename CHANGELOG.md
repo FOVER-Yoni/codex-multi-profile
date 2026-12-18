@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here.
 
+## Fork changes (FOVER-Yoni) — 2026-12-18
+
+Fork of [Hung2124/codex-multi-profile](https://github.com/Hung2124/codex-multi-profile) (MIT) — original author: Hung Nguyen.
+
+### Added
+- **Quota reset time in the account menu**: every usage bar (5h and weekly) shows when its window resets (`resets in 2h 0m`), grey normally and in warning colour once that window is used up; the labels refresh every 20 s while a menu or the limit card is open
+- **Reset time on the usage-limit card**: the card shows when the active workspace's quota comes back, and it now appears even when there is no other workspace to switch to
+
+### Fixed
+- Account rows keep their height and the list scrolls instead of squashing rows into each other when many workspaces are saved
+
 ## 2.0.0 — 2026-10-23
 
 ### Added
