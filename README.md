@@ -138,6 +138,15 @@ Upgrading from the legacy 0.1–0.2 clone-based layout:
 $env:CODEX_MP_REMOVE_LEGACY = '1'; irm https://raw.githubusercontent.com/Hung2124/codex-multi-profile/main/install.ps1 | iex
 ```
 
+### Moving everything to another laptop (fork addition)
+
+[`transfer/CodexTransfer.bat`](transfer/CodexTransfer.bat) is a single self-contained file. It works in two modes depending on what sits next to it:
+
+1. **On the old laptop** run `CodexTransfer.bat` — it packs the installed `%LOCALAPPDATA%\CodexMultiProfile` (scripts, the patched `switcher-inject.js`, saved accounts) plus `~/.codex/auth.json`, `config.toml` and `hooks.json` into `codex-transfer.zip` next to the `.bat`, with the `.bat` itself inside the archive.
+2. **On the new laptop** install Codex from the Microsoft Store once, unzip `codex-transfer.zip` and run `CodexTransfer.bat` from it — it copies the program and all saved accounts into place, restores the active login, creates the **Codex** / **Codex (accounts)** shortcuts, turns on the watcher autostart and checks that the list of accounts and the reset-time patch are in place.
+
+The archive contains ChatGPT tokens — do not share it and delete it after the transfer.
+
 ## Good to know
 
 - **Use the profile menu instead of "Log out" when switching workspaces.** Logging out inside the app revokes the active refresh token on the server.

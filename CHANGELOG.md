@@ -13,6 +13,9 @@ Fork of [Hung2124/codex-multi-profile](https://github.com/Hung2124/codex-multi-p
 ### Fixed
 - Account rows keep their height and the list scrolls instead of squashing rows into each other when many workspaces are saved
 
+### Transfer
+- `transfer/CodexTransfer.bat`: one file to pack the installed tool (with this fork's patch) and all saved accounts on one laptop and install everything on another (copies `CodexMultiProfile`, restores `~/.codex/auth.json` / `config.toml` / `hooks.json`, recreates shortcuts, enables the watcher)
+
 ## 2.0.0 — 2026-10-23
 
 ### Added
