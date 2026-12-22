@@ -5,7 +5,7 @@ set "SELF=%~f0"
 set "PS1=%TEMP%\codex-transfer-%RANDOM%%RANDOM%.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:SELF,[Text.Encoding]::UTF8);$m='#@@PS@@';$i=$t.LastIndexOf($m);if($i -lt 0){exit 1};[IO.File]::WriteAllText($env:PS1,$t.Substring($i+$m.Length),(New-Object Text.UTF8Encoding($true)))"
 if errorlevel 1 ( echo Failed to unpack helper script & pause & exit /b 1 )
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -BatDir "%~dp0." -Self "%SELF%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -BatDir "%~dp0." -Mode Export
 set "RC=%ERRORLEVEL%"
 del "%PS1%" >nul 2>&1
 echo.
@@ -14,17 +14,19 @@ endlocal
 exit /b %RC%
 #@@PS@@
 # CodexTransfer — переносит Codex Multi-Profile (с патчем «время сброса лимитов» под полосками)
-# и все сохранённые аккаунты на другой ноутбук.
+# и все сохранённые аккаунты на другой ноутбук архивом.
 #
-# Этот же скрипт делает две вещи, смотря что лежит рядом с .bat:
-#   * рядом нет папки payload  -> СБОРКА: собирает codex-transfer.zip рядом с .bat
-#   * рядом есть папка payload -> УСТАНОВКА: распаковывает туда всё на новом ноутбуке
+# Два режима (их вызывают CodexExport.bat и CodexInstall.bat):
+#   -Mode Export  -> собирает codex-transfer.zip рядом с .bat
+#   -Mode Install -> берёт codex-transfer.zip (=-ZipPath) рядом с .bat и устанавливает всё на новом ноутбуке
 #
-# Параметры нужны только для автотеста; из .bat передаётся лишь -BatDir и -Self.
+# Остальные параметры нужны только для автотеста.
 [CmdletBinding()]
 param(
     [string]$BatDir = $PSScriptRoot,
-    [string]$Self = '',
+    [ValidateSet('', 'Export', 'Install')]
+    [string]$Mode = '',
+    [string]$ZipPath = '',
     [string]$LocalAppData = $env:LOCALAPPDATA,
     [string]$UserProfile = $env:USERPROFILE,
     [string]$Desktop = [Environment]::GetFolderPath('Desktop'),
@@ -66,9 +68,8 @@ function Export-Package {
     $codexHome = Get-CodexHomePath
     $zipPath = Join-Path $BatDir 'codex-transfer.zip'
     $stage = Join-Path ([IO.Path]::GetTempPath()) ('codex-transfer-' + [guid]::NewGuid().ToString('n').Substring(0, 8))
-    $payload = Join-Path $stage 'payload'
-    $dstRoot = Join-Path $payload 'CodexMultiProfile'
-    $dstHome = Join-Path $payload 'codex-home'
+    $dstRoot = Join-Path $stage 'CodexMultiProfile'
+    $dstHome = Join-Path $stage 'codex-home'
     New-Item -ItemType Directory -Force -Path $dstRoot, $dstHome | Out-Null
     try {
         Say ('Собираю установку: ' + $root)
@@ -101,16 +102,15 @@ function Export-Package {
             Say ('Из ~/.codex взято: ' + ($copiedHome -join ', '))
         }
 
-        # Сам .bat кладём в корень архива, чтобы на новом ноутбуке сразу запустить его после распаковки.
-        if ($Self -and (Test-Path -LiteralPath $Self)) { Copy-Item -LiteralPath $Self -Destination (Join-Path $stage 'CodexTransfer.bat') -Force }
+        # Инструкция внутри архива.
         Set-Content -LiteralPath (Join-Path $stage 'README-TRANSFER.txt') -Encoding UTF8 -Value @(
             'Перенос Codex Multi-Profile (с патчем "время сброса лимитов" в меню аккаунтов)',
             '',
             'На новом ноутбуке:',
             '  1. Установите Codex из Microsoft Store (OpenAI Codex) и один раз запустите его.',
-            '  2. Распакуйте этот архив в любую папку.',
-            '  3. Запустите CodexTransfer.bat — он сам поставит программу, аккаунты и ярлык "Codex".',
-            '  4. Закройте Codex, если он был открыт, и откройте его ярлыком "Codex" на рабочем столе.',
+            '  2. Положите рядом CodexInstall.bat и этот архив codex-transfer.zip.',
+            '  3. Запустите CodexInstall.bat — он сам распакует архив и поставит программу, все аккаунты и ярлык "Codex".',
+            '  4. Откройте Codex ярлыком "Codex" на рабочем столе.',
             '',
             'ВАЖНО: в архиве лежат токены ваших аккаунтов ChatGPT. Никому его не отправляйте;',
             'после переноса архив лучше удалить.'
@@ -134,7 +134,7 @@ function Export-Package {
         Say ''
         Say ('Готово: ' + $zipPath + ' (' + $size + ' КБ)')
         Say ('Аккаунты в пакете (' + $names.Count + '): ' + ($names -join ', '))
-        Say 'Скопируйте этот архив на новый ноутбук, распакуйте и запустите CodexTransfer.bat из архива.'
+        Say 'Скопируйте архив и CodexInstall.bat на новый ноутбук и запустите CodexInstall.bat рядом с архивом.'
         Say 'ВНИМАНИЕ: внутри токены аккаунтов — не публикуйте архив и удалите его после переноса.' -ForegroundColor Yellow
     }
     finally {
@@ -168,15 +168,34 @@ function Test-OwnShortcut([string]$Path) {
 
 function Import-Package {
     Head 'РЕЖИМ: УСТАНОВКА НА НОВОМ НОУТБУКЕ'
-    $payload = Join-Path $BatDir 'payload'
-    $srcRoot = Join-Path $payload 'CodexMultiProfile'
-    $srcHome = Join-Path $payload 'codex-home'
-    if (-not (Test-Path -LiteralPath $srcRoot)) { Fail ('В архиве нет папки payload\CodexMultiProfile: ' + $srcRoot) }
+    if (-not $ZipPath -and $env:CODEX_ZIP) { $ZipPath = $env:CODEX_ZIP }
+    if (-not $ZipPath) { $ZipPath = Join-Path $BatDir 'codex-transfer.zip' }
+    if (-not (Test-Path -LiteralPath $ZipPath)) {
+        Fail ('Не найден архив: ' + $ZipPath + "`nПоложите codex-transfer.zip рядом с CodexInstall.bat (или перетащите архив на CodexInstall.bat).")
+    }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('codex-install-' + [guid]::NewGuid().ToString('n').Substring(0, 8))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    try {
+        Say ('Распаковываю ' + $ZipPath)
+        Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $tmp)
+        $srcRoot = Join-Path $tmp 'CodexMultiProfile'
+        $srcHome = Join-Path $tmp 'codex-home'
+        if (-not (Test-Path -LiteralPath $srcRoot)) { Fail 'В архиве нет папки CodexMultiProfile — это не тот архив.' }
+        Import-Payload -SrcRoot $srcRoot -SrcHome $srcHome
+    }
+    finally {
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Import-Payload {
+    param([string]$SrcRoot, [string]$SrcHome)
 
     if (-not $SkipStoreCheck) {
         $pkg = @(Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction SilentlyContinue)
         if (-not $pkg.Count) {
-            Fail ("Не установлен Codex из Microsoft Store (пакет OpenAI.Codex).`nУстановите его из Microsoft Store, один раз запустите, закройте и запустите CodexTransfer.bat снова.")
+            Fail ("Не установлен Codex из Microsoft Store (пакет OpenAI.Codex).`nУстановите его из Microsoft Store, один раз запустите, закройте и запустите CodexInstall.bat снова.")
         }
         Say 'Codex из Microsoft Store найден.'
     }
@@ -312,5 +331,5 @@ function Import-Package {
 
 # ---------------------------------------------------------------- main
 
-if (Test-Path -LiteralPath (Join-Path $BatDir 'payload')) { Import-Package }
-else { Export-Package }
+if (-not $Mode) { $Mode = $(if ($ZipPath) { 'Install' } else { 'Export' }) }
+if ($Mode -eq 'Install') { Import-Package } else { Export-Package }

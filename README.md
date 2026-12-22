@@ -140,10 +140,10 @@ $env:CODEX_MP_REMOVE_LEGACY = '1'; irm https://raw.githubusercontent.com/Hung212
 
 ### Moving everything to another laptop (fork addition)
 
-[`transfer/CodexTransfer.bat`](transfer/CodexTransfer.bat) is a single self-contained file. It works in two modes depending on what sits next to it:
+Two scripts: [`transfer/CodexExport.bat`](transfer/CodexExport.bat) builds `codex-transfer.zip`, and [`transfer/CodexInstall.bat`](transfer/CodexInstall.bat) installs everything from that archive.
 
-1. **On the old laptop** run `CodexTransfer.bat` — it packs the installed `%LOCALAPPDATA%\CodexMultiProfile` (scripts, the patched `switcher-inject.js`, saved accounts) plus `~/.codex/auth.json`, `config.toml` and `hooks.json` into `codex-transfer.zip` next to the `.bat`, with the `.bat` itself inside the archive.
-2. **On the new laptop** install Codex from the Microsoft Store once, unzip `codex-transfer.zip` and run `CodexTransfer.bat` from it — it copies the program and all saved accounts into place, restores the active login, creates the **Codex** / **Codex (accounts)** shortcuts, turns on the watcher autostart and checks that the list of accounts and the reset-time patch are in place.
+1. **On the old laptop** run `CodexExport.bat` — it creates `codex-transfer.zip` next to it with `CodexMultiProfile/` (scripts, the patched `switcher-inject.js`, saved accounts), `codex-home/` (`auth.json`, `config.toml`, `hooks.json`) and `README-TRANSFER.txt`.
+2. **On the new laptop** install Codex from the Microsoft Store once, copy `codex-transfer.zip` and `CodexInstall.bat` into one folder and run `CodexInstall.bat` (or drag the archive onto it). It unpacks the archive, copies the program and all saved accounts into `%LOCALAPPDATA%\CodexMultiProfile`, restores the active login, recreates the **Codex** / **Codex (accounts)** shortcuts, enables the watcher autostart and checks the account list and the reset-time patch.
 
 The archive contains ChatGPT tokens — do not share it and delete it after the transfer.
 
